@@ -19,13 +19,13 @@ private val LightColors = lightColorScheme(
     onSecondary = Color.White,
     tertiaryContainer = Color(0xFFFFE9C7),
     onTertiaryContainer = Color(0xFF5A3A00),
-    background = Color(0xFFF6F7FB),
+    background = Color(0xFFF3F4FA),
     onBackground = Color(0xFF171923),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF171923),
     surfaceVariant = Color(0xFFECEEF6),
     onSurfaceVariant = Color(0xFF5A5F73),
-    outlineVariant = Color(0xFFDDE0EC)
+    outlineVariant = Color(0xFFD5D9E8)
 )
 
 private val DarkColors = darkColorScheme(
@@ -37,21 +37,25 @@ private val DarkColors = darkColorScheme(
     onSecondary = Color(0xFF1F2638),
     tertiaryContainer = Color(0xFF5A3A00),
     onTertiaryContainer = Color(0xFFFFE9C7),
-    background = Color(0xFF0F1117),
+    background = Color(0xFF0D0F15),
     onBackground = Color(0xFFE6E8F0),
     surface = Color(0xFF181B24),
     onSurface = Color(0xFFE6E8F0),
     surfaceVariant = Color(0xFF232733),
     onSurfaceVariant = Color(0xFFA7ACBE),
-    outlineVariant = Color(0xFF2E3342)
+    outlineVariant = Color(0xFF343A4C)
 )
 
+/**
+ * Formas: retangulares com cantos arredondados (não em pílula).
+ * Campos e botões: 12 dp. Cartões: 16 dp. Ícones em destaque: 20 dp.
+ */
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 @Composable

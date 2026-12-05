@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -19,7 +21,7 @@ val buildProbe by tasks.registering {
             logger.warn("NDK não encontrado (ANDROID_NDK_HOME/ANDROID_NDK_ROOT). Teste nativo não incluído.")
             return@doLast
         }
-        val clang = java.io.File(
+        val clang = File(
             ndk,
             "toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
         )
@@ -27,7 +29,7 @@ val buildProbe by tasks.registering {
             logger.warn("Compilador do NDK não encontrado em ${clang.path}. Teste nativo não incluído.")
             return@doLast
         }
-        val out = java.io.File(probeOutDir, "arm64-v8a/libpdprobe.so")
+        val out = File(probeOutDir, "arm64-v8a/libpdprobe.so")
         out.parentFile.mkdirs()
         val process = ProcessBuilder(
             clang.absolutePath,

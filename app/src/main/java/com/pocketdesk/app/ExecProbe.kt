@@ -70,11 +70,15 @@ object ExecProbe {
         return results
     }
 
-    internal fun runProcess(title: String, command: List<String>): Result {
+    internal fun runProcess(
+        title: String,
+        command: List<String>,
+        env: Map<String, String> = emptyMap()
+    ): Result {
         return try {
-            val process = ProcessBuilder(command)
-                .redirectErrorStream(true)
-                .start()
+            val builder = ProcessBuilder(command).redirectErrorStream(true)
+            builder.environment().putAll(env)
+            val process = builder.start()
             val output = process.inputStream.bufferedReader().readText().trim()
             val finished = process.waitFor(10, TimeUnit.SECONDS)
             if (!finished) {
@@ -82,11 +86,26 @@ object ExecProbe {
                 Result(title, false, "Tempo esgotado (10 s).")
             } else {
                 val code = process.exitValue()
-                Result(title, code == 0, "$output\ncódigo de saída: $code")
+                Result(title, code == 0, "$output\n${describeExit(code)}".trim())
             }
         } catch (e: Exception) {
             Result(title, false, e.toString())
         }
+    }
+
+    /** Códigos acima de 128 costumam indicar que o processo foi encerrado por um sinal. */
+    private fun describeExit(code: Int): String {
+        if (code <= 128) return "código de saída: $code"
+        val signal = code - 128
+        val name = when (signal) {
+            4 -> "SIGILL (instrução ilegal)"
+            6 -> "SIGABRT (abortado)"
+            9 -> "SIGKILL (encerrado à força)"
+            11 -> "SIGSEGV (acesso inválido à memória)"
+            31 -> "SIGSYS (chamada de sistema bloqueada, provavelmente pelo filtro seccomp do Android)"
+            else -> "sinal $signal"
+        }
+        return "código de saída: $code (provável encerramento por $name)"
     }
 
     fun asText(results: List<Result>): String =

@@ -292,7 +292,7 @@ private fun AppCard(app: ImportedApp, onUninstall: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Origem: ${app.source}",
+                    text = "Origem: ${formatSource(app.source)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -303,18 +303,19 @@ private fun AppCard(app: ImportedApp, onUninstall: () -> Unit) {
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Botões empilhados: lado a lado o texto não cabia em telas estreitas.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {},
                     enabled = false,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = ControlShape
                 ) {
                     Text("Executar (em breve)")
                 }
                 OutlinedButton(
                     onClick = onUninstall,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = ControlShape
                 ) {
                     Icon(
@@ -341,3 +342,10 @@ private fun formatSize(bytes: Long): String {
 
 private fun formatDate(millis: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+
+/** Traduz os nomes técnicos mais comuns do seletor de arquivos; o resto aparece como veio. */
+private fun formatSource(authority: String): String = when (authority) {
+    "com.android.providers.downloads.documents" -> "Downloads"
+    "com.android.externalstorage.documents" -> "Armazenamento do aparelho"
+    else -> authority
+}

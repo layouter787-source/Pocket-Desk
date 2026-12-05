@@ -9,8 +9,8 @@ import java.util.concurrent.TimeUnit
  * o programa nativo empacotado no APK (libpdprobe.so, compilado a partir de app/native/probe.c).
  *
  * Também testa, de propósito, o caminho que o Wine e o Box64 precisariam (executar arquivos
- * da pasta de dados do app). No Android 10+ isso costuma ser bloqueado; falhar aqui é uma
- * informação, não um defeito do teste.
+ * da pasta de dados do app e usar o carregador glibc). No Android 10+ parte disso costuma ser
+ * bloqueada; falhar aqui é uma informação, não um defeito do teste.
  */
 object ExecProbe {
 
@@ -64,10 +64,13 @@ object ExecProbe {
             copy.delete()
         }
 
+        // Caminho glibc (Box64 e Wine)
+        results += GlibcProbe.run(context)
+
         return results
     }
 
-    private fun runProcess(title: String, command: List<String>): Result {
+    internal fun runProcess(title: String, command: List<String>): Result {
         return try {
             val process = ProcessBuilder(command)
                 .redirectErrorStream(true)

@@ -1,4 +1,4 @@
-# Fase 0 — Relatório de viabilidade (rascunho v0.3)
+# Fase 0 — Relatório de viabilidade (rascunho v0.4)
 
 > Estado: **rascunho**. Itens marcados como *hipótese* ou *a verificar* não são fatos. A seção 2 contém apenas medições reais.
 
@@ -29,30 +29,32 @@ Redmi A5 (fonte da ficha: Xiaomi e GSMArena; dados reais: app de diagnóstico, s
 
 Os valores de Vulkan e OpenGL ES são o que o aparelho declara; não provam que o driver funciona bem.
 
-**Teste de execução sem root** (programa nativo `libpdprobe.so`, compilado de `app/native/probe.c`, app com `targetSdk` 35):
+**Testes de execução sem root** (app com `targetSdk` 35):
 
 | Teste | Resultado |
 |---|---|
-| Arquivo existe em `lib/arm64` | OK |
-| Marcado como executável | OK |
-| Execução como processo separado (a partir da pasta de libs do APK) | OK, código de saída 0 |
-| `mmap` com leitura+escrita+execução | OK |
-| `mprotect` de leitura+escrita para leitura+execução | OK |
-| Execução direta de uma cópia na pasta de dados do app | **FALHOU**: `error=13, Permission denied` |
-| Execução da mesma cópia via `/system/bin/linker64` | **OK**, código de saída 0 (com `mmap` e `mprotect` também OK) |
+| Programa nativo no APK executa como processo separado | OK, código 0 |
+| `mmap` leitura+escrita+execução / `mprotect` RW para RX | OK / OK |
+| Execução direta de cópia na pasta de dados do app | **FALHOU**: `error=13, Permission denied` |
+| Execução da mesma cópia via `/system/bin/linker64` | **OK**, código 0 |
+| Carregador glibc (`ld-linux-aarch64.so.1`, glibc 2.43 do Ubuntu) executa a partir do APK, `--version` | **OK**, código 0 |
+| Carregador glibc executa a `libc.so.6` copiada para a pasta de dados | **FALHOU**: código 159, sem saída |
 | Kernel / tamanho de página | 5.15.194-android13 / 4096 bytes |
+
+**Interpretação do código 159** (hipótese, ainda não confirmada): 159 = 128 + 31, e o sinal 31 é SIGSYS, que indica uma chamada de sistema bloqueada. O Android aplica um filtro de chamadas de sistema (seccomp) aos apps, e o carregador glibc, ao inicializar a libc, pode usar uma chamada que o filtro não permite. Há uma suspeita específica, a chamada `rseq`, que a glibc moderna registra na inicialização; o `--version` funciona provavelmente porque termina antes dessa etapa. O próximo teste desativa o `rseq` (`GLIBC_TUNABLES=glibc.pthread.rseq=0`) para verificar. **Isso é suposição até o teste confirmar.**
 
 **Teste da Biblioteca** (importação de EXE, sem executar): importar um `.exe` de 64 bits (3,5 MiB), exibir tipo, tamanho, origem e SHA-256, e desinstalar funcionaram no aparelho.
 
 O que isso prova:
 
-- Neste aparelho, um binário **empacotado no APK** executa como processo próprio, sem root, e o kernel permite os dois padrões de memória que tradutores de CPU com compilação dinâmica costumam usar.
-- O Android **bloqueia a execução direta** de arquivos da pasta de dados do app, mas, neste aparelho, **deixa o carregador do sistema (`linker64`) executar** um programa copiado para lá. Portanto, programas baixados depois da instalação podem rodar por esse caminho, ao menos para programas feitos para o Android.
+- Neste aparelho, um binário **empacotado no APK** executa como processo próprio, sem root, e o kernel permite os padrões de memória que tradutores de CPU costumam usar.
+- O Android bloqueia a execução direta de arquivos da pasta de dados, mas deixa o `linker64` executar um programa copiado para lá (programas feitos para o Android).
+- O carregador glibc, empacotado no APK, executa. Ele falha ao rodar a `libc.so.6` da pasta de dados; a causa ainda não foi confirmada.
 
 O que isso **não** prova:
 
-- Que o Wine ou o Box64 funcionam: eles usam glibc (não o sistema de bibliotecas do Android) e o `linker64` não foi testado com eles.
-- Que o mesmo comportamento vale em outros aparelhos ou versões do Android. É uma medição de um aparelho; o Android pode fechar essa brecha em outras versões.
+- Que o Wine ou o Box64 funcionam.
+- Que o mesmo comportamento vale em outros aparelhos ou versões do Android.
 - Que esse caminho é aceito por lojas de aplicativos (não verificado).
 - Que haverá RAM suficiente.
 
@@ -60,12 +62,13 @@ O que isso **não** prova:
 
 | # | Hipótese / risco | Estado |
 |---|---|---|
-| 1 | RAM compartilhada com o Android é o principal limite; sobram cerca de 1 GiB livres. IDEs baseadas em Electron/Chromium provavelmente não cabem. | Reforçada pelos números; não testada com programa real |
-| 2 | A Mali-G57 pode exigir um caminho gráfico diferente do usado em GPUs Adreno, ou renderização por software (mais lenta). | A verificar |
-| 3 | Restrições do Android moderno (W^X) limitam a execução sem root. | **Em grande parte validado neste aparelho:** binário no APK executa; binário baixado executa via `linker64`. **Em aberto:** funciona com programas glibc (Box64/Wine)? |
-| 4 | Tradução x86 para ARM64 tem custo alto de CPU nos núcleos do aparelho. | A medir |
-| 5 | Android Go pode encerrar processos pesados em segundo plano. | A testar em sessão longa |
-| 6 | A execução via `linker64` depende do comportamento deste aparelho e versão do Android. | A testar em outros aparelhos antes de prometer qualquer coisa |
+| 1 | RAM compartilhada com o Android é o principal limite; sobram cerca de 1 GiB livres. | Reforçada pelos números; não testada com programa real |
+| 2 | A Mali-G57 pode exigir um caminho gráfico diferente do usado em GPUs Adreno, ou renderização por software. | A verificar |
+| 3 | Restrições do Android moderno limitam a execução sem root. | Parcialmente superado neste aparelho (APK e `linker64` funcionam). **Em aberto:** programas glibc terminam com SIGSYS |
+| 4 | Tradução x86 para ARM64 tem custo alto de CPU. | A medir |
+| 5 | Android Go pode encerrar processos pesados em segundo plano. | A testar |
+| 6 | O comportamento do `linker64` e do filtro de chamadas de sistema depende do aparelho e da versão do Android. | A testar em outros aparelhos antes de prometer qualquer coisa |
+| 7 | O filtro de chamadas de sistema do Android (seccomp) pode bloquear chamadas usadas pela glibc, pelo Box64 ou pelo Wine. | Indício forte (código 159); causa exata a confirmar |
 
 ## 4. Componentes a avaliar
 
@@ -82,6 +85,7 @@ Se a execução local não for viável neste aparelho, a rota de desktop remoto 
 - [x] Teste de execução de binário nativo sem root
 - [x] Teste de execução a partir da pasta de dados do app (direto e via `linker64`)
 - [x] Pesquisar licenças, versões e suporte a Android (Wine, Box64, Mesa)
-- [ ] Teste do caminho glibc: levar só o carregador glibc de 64 bits ARM no APK (hipótese: executa direto da pasta de libs) e, com ele, executar um programa glibc simples copiado para a pasta de dados
-- [ ] Se o teste glibc funcionar: prova de conceito do Box64 com um programa x86_64 de teste
+- [x] Teste do carregador glibc (executa do APK; falha com SIGSYS ao rodar a `libc.so.6` da pasta de dados)
+- [ ] Repetir o teste com `rseq` desativado e registrar o resultado
+- [ ] Se funcionar: compilar o Box64 (glibc) no CI e executar um programa x86_64 de teste
 - [ ] Só depois: integrar o Wine

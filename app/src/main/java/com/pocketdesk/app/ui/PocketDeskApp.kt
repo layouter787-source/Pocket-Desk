@@ -20,14 +20,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,11 +45,11 @@ import androidx.compose.ui.unit.dp
 import com.pocketdesk.app.DeviceReport
 import com.pocketdesk.app.R
 
-// Medidas (grade de 4/8 dp)
-private val CardShape = RoundedCornerShape(16.dp)
-private val ControlShape = RoundedCornerShape(12.dp)
-private val TileShape = RoundedCornerShape(20.dp)
-private val BadgeShape = RoundedCornerShape(8.dp)
+// Medidas (grade de 4/8 dp), compartilhadas com as outras telas
+internal val CardShape = RoundedCornerShape(16.dp)
+internal val ControlShape = RoundedCornerShape(12.dp)
+internal val TileShape = RoundedCornerShape(20.dp)
+internal val BadgeShape = RoundedCornerShape(8.dp)
 
 private enum class MainTab(val label: String, @DrawableRes val iconRes: Int) {
     Library("Biblioteca", R.drawable.ic_grid_view),
@@ -102,7 +99,7 @@ fun PocketDeskApp(report: List<Pair<String, String>>) {
 }
 
 @Composable
-private fun ScreenColumn(
+internal fun ScreenColumn(
     title: String,
     subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -133,7 +130,7 @@ private fun ScreenColumn(
 }
 
 @Composable
-private fun ExperimentalBadge(text: String = "Experimental") {
+internal fun ExperimentalBadge(text: String = "Experimental") {
     Surface(
         shape = BadgeShape,
         color = MaterialTheme.colorScheme.tertiaryContainer
@@ -148,7 +145,7 @@ private fun ExperimentalBadge(text: String = "Experimental") {
 }
 
 @Composable
-private fun EmptyStateCard(
+internal fun EmptyStateCard(
     @DrawableRes iconRes: Int,
     title: String,
     message: String,
@@ -190,67 +187,6 @@ private fun EmptyStateCard(
                 textAlign = TextAlign.Center
             )
             content()
-        }
-    }
-}
-
-@Composable
-private fun LibraryScreen() {
-    var query by remember { mutableStateOf("") }
-
-    ScreenColumn(title = "Biblioteca", subtitle = "Suas aplicações de desktop") {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Pesquisar aplicações") },
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_search),
-                    contentDescription = null
-                )
-            },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = "Limpar pesquisa"
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = ControlShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = glassColor(),
-                unfocusedContainerColor = glassColor(),
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-            )
-        )
-
-        EmptyStateCard(
-            iconRes = R.drawable.ic_computer,
-            title = "Nenhuma aplicação ainda",
-            message = "A importação de EXE/MSI só será liberada depois que o motor de " +
-                "compatibilidade for validado no seu aparelho (Fase 0)."
-        ) {
-            ExperimentalBadge("Em desenvolvimento")
-            Button(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = ControlShape
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_add),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Importar (em breve)")
-            }
         }
     }
 }
@@ -342,7 +278,7 @@ private fun SettingsScreen() {
                 SettingsRow(
                     iconRes = R.drawable.ic_info,
                     title = "Versão",
-                    subtitle = "0.0.2-fase0 (diagnóstico)"
+                    subtitle = "0.0.3-fase1 (importação e biblioteca; execução ainda não)"
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -351,7 +287,7 @@ private fun SettingsScreen() {
                 SettingsRow(
                     iconRes = R.drawable.ic_shield,
                     title = "Privacidade",
-                    subtitle = "O diagnóstico só lê dados locais e não envia nada para fora."
+                    subtitle = "O app não envia nada para fora. Os arquivos importados ficam só no espaço privado dele."
                 )
             }
         }

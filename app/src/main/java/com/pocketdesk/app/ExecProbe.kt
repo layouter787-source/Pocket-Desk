@@ -45,6 +45,13 @@ object ExecProbe {
             listOf(probe.absolutePath)
         )
 
+        // Quais chamadas de sistema o filtro de segurança do Android permite (processos filhos).
+        results += runProcess(
+            "Levantamento de chamadas de sistema (filtro seccomp do Android)",
+            listOf(probe.absolutePath, "syscalls"),
+            timeoutSeconds = 60
+        )
+
         // Caminho que um runtime baixado depois da instalação precisaria usar.
         val copy = File(context.filesDir, "pdprobe_copy")
         try {
@@ -73,17 +80,18 @@ object ExecProbe {
     internal fun runProcess(
         title: String,
         command: List<String>,
-        env: Map<String, String> = emptyMap()
+        env: Map<String, String> = emptyMap(),
+        timeoutSeconds: Long = 10
     ): Result {
         return try {
             val builder = ProcessBuilder(command).redirectErrorStream(true)
             builder.environment().putAll(env)
             val process = builder.start()
             val output = process.inputStream.bufferedReader().readText().trim()
-            val finished = process.waitFor(10, TimeUnit.SECONDS)
+            val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
-                Result(title, false, "Tempo esgotado (10 s).")
+                Result(title, false, "Tempo esgotado ($timeoutSeconds s).")
             } else {
                 val code = process.exitValue()
                 Result(title, code == 0, "$output\n${describeExit(code)}".trim())

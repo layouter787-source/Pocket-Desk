@@ -324,6 +324,8 @@ private fun DiagnosticScreen(report: List<Pair<String, String>>) {
             Spacer(modifier = Modifier.width(8.dp))
             Text("Copiar relatório")
         }
+
+        ExecProbeCard()
     }
 }
 
@@ -340,7 +342,7 @@ private fun SettingsScreen() {
                 SettingsRow(
                     iconRes = R.drawable.ic_info,
                     title = "Versão",
-                    subtitle = "0.0.1-fase0 (diagnóstico)"
+                    subtitle = "0.0.2-fase0 (diagnóstico)"
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 20.dp),

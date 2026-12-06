@@ -3,9 +3,11 @@
 # Marco B0 — compila o Wine para Android ARM64 (bionic, sem glibc).
 # Pensado para rodar no Ubuntu do GitHub Actions (workflow em docs/build-wine.yml).
 #
-# STATUS: em depuração. Progresso confirmado no 1º build: dependências, código-fonte do Wine
-# (commit fixado) e llvm-mingw (hash conferido) funcionaram; o configure do host falhou por falta
-# do FreeType (corrigido abaixo com --without-freetype). O resto ainda não foi exercitado.
+# STATUS: em depuração.
+#  1º build: o configure do host falhou por falta do FreeType (corrigido com --without-freetype).
+#  2º build: passou pelo configure e pelo make do host, pelo configure do Android e começou a compilar
+#            os módulos Windows ARM64; parou no wrc ("unable to load locale.nls"), porque o wrc procura os
+#            arquivos de idioma em <host-build>/nls e eles só existem em wine-src/nls (corrigido abaixo).
 # Os logs ficam em wine-logs/ e são publicados pelo workflow mesmo quando o build falha.
 #
 # Saída: wine-android-arm64/ (bin/, lib/, share/, licenses/, BUILD-INFO.txt),
@@ -91,6 +93,10 @@ cd host-build
 ../wine-src/configure --enable-win64 --without-x --without-freetype --disable-tests \
   > "$LOGS/host-configure.log" 2>&1
 make -j"$(nproc)" __tooldeps__ > "$LOGS/host-make.log" 2>&1
+# O wrc (compilador de recursos) procura locale.nls e c_*.nls em <host-build>/nls (2º build: "unable to load locale.nls").
+# Num build fora da árvore de código esses arquivos ficam só em wine-src/nls, então copiamos.
+mkdir -p nls
+cp "$WORK"/wine-src/nls/*.nls nls/
 cd "$WORK"
 
 step "Wine para Android ARM64 (NDK, API $ANDROID_API)"

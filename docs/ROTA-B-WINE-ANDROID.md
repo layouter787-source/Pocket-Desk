@@ -1,6 +1,6 @@
 # Rota B: Wine para o Android (sem glibc) — pesquisa e plano de marcos
 
-> Pesquisa de 06/12/2026. Só fontes oficiais ou de projetos oficiais foram usadas como base. O que veio de terceiros está marcado. **Nada aqui foi compilado ou testado.**
+> Pesquisa de 06/12/2026. Só fontes oficiais ou de projetos oficiais foram usadas como base. O que veio de terceiros está marcado. A seção "Andamento do B0" registra o que já foi medido nos builds.
 
 ## Por que esta rota
 
@@ -11,7 +11,7 @@ No Redmi A5, a glibc comum não inicia: o filtro de chamadas de sistema do Andro
 | Achado | Fonte |
 |---|---|
 | O Wine oficial tem um driver para Android, `dlls/wineandroid.drv` (arquivos como `WineActivity.java`, `window.c`, `opengl.c`, `keyboard.c`, `device.c`). | Espelho oficial `wine-mirror/wine` no GitHub |
-| O `configure.ac` tem um modo de build Android que usa Gradle e gera um `wine-debug.apk`. | `configure.ac` do mesmo espelho |
+| O `configure.ac` tem um modo de build Android que usa Gradle e gera um `wine-debug.apk`; o driver vem ligado por padrão em builds Android (`enable_wineandroid_drv=${enable_wineandroid_drv:-yes}`). | `configure.ac` do mesmo espelho |
 | O app Android do Wine é configurado com `minSdkVersion 28` e **`targetSdkVersion 28`**, e o script exige Gradle 9.4.0+ e Android Gradle Plugin 9.1.0. | `dlls/wineandroid.drv/build.gradle.in` |
 | O Wine empacota seus binários como bibliotecas nativas (`jniLibs`) e arquivos de assets dentro do APK. | mesmo arquivo |
 | O código do Wine tem condicionais `__ANDROID__` em partes do `ntdll` (`env.c`, `file.c`, `loader.c`, `server.c`, `virtual.c`, `signal_arm.c`, `signal_i386.c`). O arquivo `signal_arm64.c` não apareceu na busca; o que isso significa para ARM64 é **a verificar**. | busca de código no espelho |
@@ -36,10 +36,21 @@ No Redmi A5, a glibc comum não inicia: o filtro de chamadas de sistema do Andro
 | B0 | Compilar o Wine para Android ARM64 no CI e empacotar no app de teste. | O build termina e o `wine` executa `--version` no Redmi A5. |
 | B1 | Executar um programa **Windows ARM64** de console, compilado por nós no CI (um "olá" mínimo). | Saída correta e encerramento controlado. Prova o Wine sem emulação. |
 | B2 | Adicionar o `wowbox64` e executar um programa **Windows x64** de console, também compilado por nós. | Saída correta. Prova a tradução x64. |
-| B3 | Programa gráfico leve com janela (driver Android do Wine). | Janela aparece e aceita toque/teclado. |
+| B3 | Programa gráfico leve com janela. | Janela aparece e aceita toque/teclado. **Precisa de um driver gráfico para Android; ver "Andamento do B0".** |
 | B4 | Ligar o botão **Executar** da Biblioteca aos marcos anteriores. | Abrir um `.exe` leve importado, a partir da Biblioteca. |
 
 Se o B0 ou o B1 falhar de forma sem solução, a conclusão honesta será que a execução local de programas Windows não é viável neste aparelho, e a rota C (desktop remoto) passa a ser a principal.
+
+## Andamento do B0 (builds no GitHub Actions)
+
+| Build | Resultado |
+|---|---|
+| 1º | Parou no `configure` das ferramentas do host: faltava o FreeType. Corrigido com `--without-freetype`. |
+| 2º | Passou o host e o `configure` do Android, e começou a compilar os módulos Windows ARM64 com o `llvm-mingw`. Parou no `wrc` (`unable to load locale.nls`): os arquivos de idioma só existem em `wine-src/nls`. Corrigido copiando-os para `host-build/nls`. |
+| 3º | **Todos os módulos Windows ARM64 compilaram.** Parou no driver gráfico Android do próprio Wine (`dlls/wineandroid.drv`), que **não compila no Wine 11.0**: a tabela de funções do driver tem uma assinatura desatualizada (`init.c`, linha 321) e `opengl.c` chama `set_window_opengl_drawable`, função que não está declarada. Ou seja, o driver Android do Wine está desatualizado em relação ao resto do código. |
+| 4º | Pendente: build com o driver desativado (`--disable-wineandroid_drv`) e `make -k` para listar todos os erros restantes de uma vez. |
+
+**Consequência para o B3:** o driver gráfico Android oficial do Wine não serve como está. Para exibir janelas será preciso (a) consertar esse driver para a versão atual do Wine, (b) escrever um driver próprio do PocketDesk, ou (c) usar outra estratégia de saída gráfica. Isso é uma decisão para depois do B1/B2, e provavelmente é o trabalho mais pesado da rota B.
 
 ## Licenças a tratar antes de qualquer distribuição
 

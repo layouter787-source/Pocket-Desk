@@ -1,4 +1,4 @@
-# Fase 0 — Relatório de viabilidade (rascunho v0.5)
+# Fase 0 — Relatório de viabilidade (rascunho v0.6)
 
 > Estado: **rascunho**. Itens marcados como *hipótese* ou *a verificar* não são fatos. A seção 2 contém apenas medições reais.
 
@@ -37,17 +37,22 @@ Os valores de Vulkan e OpenGL ES são o que o aparelho declara; não provam que 
 | `mmap` leitura+escrita+execução / `mprotect` RW para RX | OK / OK |
 | Execução direta de cópia na pasta de dados do app | **FALHOU**: `error=13, Permission denied` |
 | Execução da mesma cópia via `/system/bin/linker64` | **OK**, código 0 |
-| Carregador glibc (`ld-linux-aarch64.so.1`, glibc 2.43 do Ubuntu) executa a partir do APK, `--version` | **OK**, código 0 |
-| Carregador glibc executa a `libc.so.6` copiada para a pasta de dados | **FALHOU**: código 159 (SIGSYS provável), sem saída |
-| O mesmo com `GLIBC_TUNABLES=glibc.pthread.rseq=0` | **FALHOU**: código 159 (SIGSYS provável), sem saída |
+| Carregador glibc (glibc 2.43 do Ubuntu) executa a partir do APK, `--version` | **OK**, código 0 |
+| Carregador glibc executa a `libc.so.6` copiada para a pasta de dados | **FALHOU**: código 159 (SIGSYS provável) |
+| O mesmo com `GLIBC_TUNABLES=glibc.pthread.rseq=0` | **FALHOU**: código 159 (SIGSYS provável) |
 | Kernel / tamanho de página | 5.15.194-android13 / 4096 bytes |
 
-**Interpretação** (hipóteses, não fatos):
+**Levantamento do filtro de chamadas de sistema (seccomp) do Android neste aparelho.** Cada chamada foi feita em um processo filho, com argumentos zerados (só 17 chamadas foram testadas; não é a lista completa):
 
-- 159 = 128 + 31, e o sinal 31 é SIGSYS: uma chamada de sistema foi bloqueada. O Android aplica um filtro (seccomp) aos apps, e esse filtro é herdado pelos programas que o app executa.
-- A suspeita inicial era a chamada `rseq`. Desativá-la **não mudou o resultado**, então a hipótese do `rseq` **não se confirmou**. Alguma outra chamada, usada pela glibc 2.43 ao iniciar, está sendo bloqueada.
-- Possibilidade a investigar: a glibc 2.43 é muito nova; versões antigas da glibc (usadas por projetos como o Winlator e pelos pacotes glibc do Termux, segundo meu conhecimento, a confirmar) usam menos chamadas modernas.
-- O próximo teste (levantamento de chamadas de sistema) mostra, uma a uma, quais chamadas o filtro bloqueia.
+| Bloqueadas (SIGSYS) | Permitidas |
+|---|---|
+| `set_robust_list` (99), `rseq` (293), `openat2` (437), `faccessat2` (439), `futex_waitv` (449), `fchmodat2` (452), `mseal` (462) | `set_tid_address`, `sched_getaffinity`, `prlimit64`, `getrandom`, `membarrier`, `statx`, `pidfd_open`, `clone3`, `close_range`, `epoll_pwait2` |
+
+**Interpretação** (explicação muito provável, ainda não provada por rastreamento direto):
+
+- A glibc chama `set_robust_list` ao iniciar cada programa, segundo meu conhecimento da glibc (a confirmar). Essa chamada está bloqueada neste aparelho, o que explica o código 159 mesmo com `rseq` desativado. Não conheço opção de configuração da glibc que evite essa chamada.
+- Também estão bloqueadas `faccessat2` e `rseq`, que a glibc moderna usa em outros pontos. Uma glibc **sem modificações** provavelmente não consegue rodar sob esse filtro neste aparelho.
+- Programas feitos para o Android (bionic) usam só chamadas permitidas pelo filtro, como mostra o fato de o programa de teste e o `linker64` funcionarem.
 
 **Teste da Biblioteca** (importação de EXE, sem executar): importar um `.exe` de 64 bits (3,5 MiB), exibir tipo, tamanho, origem e SHA-256, e desinstalar funcionaram no aparelho.
 
@@ -55,11 +60,11 @@ O que isso prova:
 
 - Neste aparelho, um binário **empacotado no APK** executa como processo próprio, sem root, e o kernel permite os padrões de memória que tradutores de CPU costumam usar.
 - O Android bloqueia a execução direta de arquivos da pasta de dados, mas deixa o `linker64` executar um programa copiado para lá (programas feitos para o Android).
-- O carregador glibc, empacotado no APK, executa. Ao inicializar a libc, o processo é encerrado por uma chamada de sistema bloqueada (causa exata ainda desconhecida).
+- O filtro de chamadas de sistema bloqueia, neste aparelho, pelo menos as 7 chamadas listadas acima.
 
 O que isso **não** prova:
 
-- Que o Wine ou o Box64 funcionam.
+- Que o Wine ou o Box64 funcionam, por qualquer rota.
 - Que o mesmo comportamento vale em outros aparelhos ou versões do Android.
 - Que esse caminho é aceito por lojas de aplicativos (não verificado).
 - Que haverá RAM suficiente.
@@ -70,30 +75,28 @@ O que isso **não** prova:
 |---|---|---|
 | 1 | RAM compartilhada com o Android é o principal limite; sobram cerca de 1 GiB livres. | Reforçada pelos números; não testada com programa real |
 | 2 | A Mali-G57 pode exigir um caminho gráfico diferente do usado em GPUs Adreno, ou renderização por software. | A verificar |
-| 3 | Restrições do Android moderno limitam a execução sem root. | Parcialmente superado neste aparelho (APK e `linker64` funcionam). **Em aberto:** programas glibc terminam com SIGSYS |
+| 3 | Restrições do Android moderno limitam a execução sem root. | Parcialmente superado neste aparelho (APK e `linker64` funcionam) |
 | 4 | Tradução x86 para ARM64 tem custo alto de CPU. | A medir |
 | 5 | Android Go pode encerrar processos pesados em segundo plano. | A testar |
-| 6 | O comportamento do `linker64` e do filtro de chamadas de sistema depende do aparelho e da versão do Android. | A testar em outros aparelhos antes de prometer qualquer coisa |
-| 7 | O filtro de chamadas de sistema do Android (seccomp) bloqueia alguma chamada usada pela glibc 2.43 (e talvez pelo Box64 e pelo Wine). | **Indício forte** (SIGSYS com e sem `rseq`); chamada exata a descobrir |
+| 6 | O filtro de chamadas de sistema depende do aparelho e da versão do Android. | A testar em outros aparelhos antes de prometer qualquer coisa |
+| 7 | O filtro de chamadas de sistema do Android impede a glibc comum de iniciar. | **Medido** (7 chamadas bloqueadas, incluindo `set_robust_list`); impacto exato na glibc é explicação provável, não provada |
 
-## 4. Componentes a avaliar
+## 4. Rotas possíveis para executar programas Windows (a decidir)
 
-Ver `docs/COMPONENTES.md` (licenças, versões e observações de Wine, Box64 e Mesa, pesquisa de 05/12/2026).
+| Rota | Descrição | Situação |
+|---|---|---|
+| A. glibc modificada | Compilar uma glibc sem as chamadas bloqueadas (ou obter uma já modificada de projeto confiável), e então Box64 e Wine para glibc. | Trabalho grande; binários de terceiros exigiriam verificação de origem, hash e licença |
+| B. Sem glibc ("bionic") | Wine compilado para o sistema do Android, com o Box64 usado como biblioteca dentro do Wine ("wowbox64") ou outro tradutor. | Indício: forks do Winlator documentam variantes "bionic, sem glibc" e "wowbox64" (fontes de terceiros, resultados de busca, não verificadas). **A pesquisar:** Wine oficial compila para Android? o que é preciso modificar? |
+| C. Desktop remoto | PC próprio ou nuvem; o app só transmite imagem e entrada. | Prevista na especificação; não depende deste aparelho executar Windows |
 
-## 5. Rota alternativa
-
-Se a execução local não for viável neste aparelho, a rota de desktop remoto (PC próprio ou nuvem, com transmissão de imagem e entrada) continua prevista como módulo separado e identificada claramente como remota.
-
-## 6. Próximos passos
+## 5. Próximos passos
 
 - [x] Compilar o APK no GitHub Actions e instalar no Redmi A5
 - [x] Coletar o diagnóstico do aparelho
 - [x] Teste de execução de binário nativo sem root
 - [x] Teste de execução a partir da pasta de dados do app (direto e via `linker64`)
 - [x] Pesquisar licenças, versões e suporte a Android (Wine, Box64, Mesa)
-- [x] Teste do carregador glibc (executa do APK; SIGSYS ao rodar a `libc.so.6` da pasta de dados)
-- [x] Repetir com `rseq` desativado (não resolveu)
-- [ ] Levantamento das chamadas de sistema bloqueadas (já no APK de teste; aguardando resultado)
-- [ ] Conforme o resultado: glibc mais antiga, ajuste de tunables, ou concluir que este caminho não é viável neste aparelho
-- [ ] Se o glibc funcionar: compilar o Box64 (glibc) no CI e executar um programa x86_64 de teste
+- [x] Teste do carregador glibc e levantamento de chamadas de sistema bloqueadas
+- [ ] Decidir a rota (A, B ou C) com o proprietário
+- [ ] Se B: pesquisar nas fontes oficiais o suporte do Wine a Android e ao Arm64EC, e o `wowbox64` do Box64; só então planejar o build no CI
 - [ ] Só depois: integrar o Wine

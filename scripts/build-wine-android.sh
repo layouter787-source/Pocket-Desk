@@ -3,7 +3,9 @@
 # Marco B0 — compila o Wine para Android ARM64 (bionic, sem glibc).
 # Pensado para rodar no Ubuntu do GitHub Actions (workflow em docs/build-wine.yml).
 #
-# STATUS: NUNCA EXECUTADO. O primeiro build provavelmente exigirá ajustes.
+# STATUS: em depuração. Progresso confirmado no 1º build: dependências, código-fonte do Wine
+# (commit fixado) e llvm-mingw (hash conferido) funcionaram; o configure do host falhou por falta
+# do FreeType (corrigido abaixo com --without-freetype). O resto ainda não foi exercitado.
 # Os logs ficam em wine-logs/ e são publicados pelo workflow mesmo quando o build falha.
 #
 # Saída: wine-android-arm64/ (bin/, lib/, share/, licenses/, BUILD-INFO.txt),
@@ -85,7 +87,8 @@ export PATH="$LLVM_MINGW/bin:$PATH"
 step "Ferramentas do Wine para o computador (host)"
 mkdir host-build
 cd host-build
-../wine-src/configure --enable-win64 --without-x --disable-tests \
+# --without-freetype: sem isso o configure para com erro (1º build). Para as ferramentas do host não precisamos de fontes.
+../wine-src/configure --enable-win64 --without-x --without-freetype --disable-tests \
   > "$LOGS/host-configure.log" 2>&1
 make -j"$(nproc)" __tooldeps__ > "$LOGS/host-make.log" 2>&1
 cd "$WORK"

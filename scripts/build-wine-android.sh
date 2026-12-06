@@ -5,9 +5,12 @@
 #
 # STATUS: em depuração.
 #  1º build: o configure do host falhou por falta do FreeType (corrigido com --without-freetype).
-#  2º build: passou pelo configure e pelo make do host, pelo configure do Android e começou a compilar
-#            os módulos Windows ARM64; parou no wrc ("unable to load locale.nls"), porque o wrc procura os
-#            arquivos de idioma em <host-build>/nls e eles só existem em wine-src/nls (corrigido abaixo).
+#  2º build: parou no wrc ("unable to load locale.nls"); corrigido copiando wine-src/nls para host-build/nls.
+#  3º build: todos os módulos Windows ARM64 compilaram; parou no driver gráfico Android do próprio Wine
+#            (dlls/wineandroid.drv), que não compila no Wine 11.0 (assinatura de função desatualizada e
+#            função set_window_opengl_drawable inexistente). Para o marco B0 o driver não é necessário:
+#            desativado com --disable-wineandroid_drv. Um driver gráfico para Android fica para o marco B3.
+#            O make agora usa -k para listar TODOS os erros de uma vez.
 # Os logs ficam em wine-logs/ e são publicados pelo workflow mesmo quando o build falha.
 #
 # Saída: wine-android-arm64/ (bin/, lib/, share/, licenses/, BUILD-INFO.txt),
@@ -117,12 +120,14 @@ export STRIP="llvm-strip"
 mkdir android-build
 cd android-build
 # ac_cv_path_GRADLE=/bin/true: só queremos as bibliotecas, não o APK do Wine; isso satisfaz a verificação do configure.
+# --disable-wineandroid_drv: o driver gráfico Android do Wine 11.0 não compila (3º build); fica para o marco B3.
 ../wine-src/configure \
   --host=aarch64-linux-android \
   --with-wine-tools=../host-build \
   --enable-archs=aarch64 \
   --prefix=/ \
   --disable-tests \
+  --disable-wineandroid_drv \
   --without-x --without-wayland --without-freetype --without-gnutls \
   --without-gstreamer --without-pulse --without-alsa --without-cups \
   --without-sdl --without-usb --without-v4l2 --without-pcap \
@@ -131,7 +136,15 @@ cd android-build
   CFLAGS="-O2" CROSSCFLAGS="-O2" \
   ac_cv_path_GRADLE=/bin/true \
   > "$LOGS/android-configure.log" 2>&1
-make -j"$(nproc)" > "$LOGS/android-make.log" 2>&1
+
+# make -k: continua depois do primeiro erro, para o log listar todos os problemas de uma vez.
+if ! make -k -j"$(nproc)" > "$LOGS/android-make.log" 2>&1; then
+  grep -n -E "error:|\*\*\*|Error [0-9]+" "$LOGS/android-make.log" | cut -c1-300 | head -100 \
+    > "$LOGS/android-erros-resumo.log" || true
+  echo "make falhou. Resumo dos erros:" >&2
+  cat "$LOGS/android-erros-resumo.log" >&2
+  exit 1
+fi
 make install DESTDIR="$OUT" > "$LOGS/android-install.log" 2>&1
 cd "$WORK"
 
@@ -157,7 +170,7 @@ cp "$WORK/wine-src/LICENSE" "$WORK/wine-src/COPYING.LIB" "$WORK/wine-src/AUTHORS
 {
   echo "PocketDesk - runtime do Wine para Android (marco B0)"
   echo "Gerado em: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "Wine: $WINE_TAG, commit $WINE_COMMIT (sem patches)"
+  echo "Wine: $WINE_TAG, commit $WINE_COMMIT (sem patches; driver wineandroid.drv desativado)"
   echo "Codigo-fonte: $WINE_REPO"
   echo "llvm-mingw: $LLVM_MINGW_TAG ($ASSET_NAME, $ASSET_DIGEST)"
   echo "NDK: $(basename "$NDK"), API $ANDROID_API"

@@ -31,8 +31,20 @@ import com.pocketdesk.app.ExecProbe
 import com.pocketdesk.app.R
 import kotlin.concurrent.thread
 
+/** Cartões de teste da aba Diagnóstico: teste de execução e runtime do Wine (marco B0). */
 @Composable
 fun ExecProbeCard() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        ProbeTestCard()
+        RuntimeCard()
+    }
+}
+
+@Composable
+private fun ProbeTestCard() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var running by remember { mutableStateOf(false) }
